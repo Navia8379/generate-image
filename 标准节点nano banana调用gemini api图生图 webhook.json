@@ -1,0 +1,252 @@
+{
+  "name": "标准节点nano banana调用gemini api图生图 webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -16
+      ],
+      "id": "d930feab-355a-4c6c-ae0a-bab8fdf7345e",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Yf7OgY731OmJSmkJ",
+          "name": "gemini api-gordon300"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// [+] 健壮性改进：使用可选链(?.)和默认空数组([])，防止在意外的API响应下节点崩溃\nconst parts = $json.candidates?.[0]?.content?.parts || [];\n\n// 使用 find() 方法安全地查找图片部分\nconst imagePart = parts.find(p => p.inlineData && p.inlineData.data);\n\n// 检查是否真的找到了图片\nif (imagePart) {\n  const base64Data = imagePart.inlineData.data;\n  const mimeType = imagePart.inlineData.mimeType;\n  \n  // [!!] 关键修正：在这里将 Base64 文本字符串解码成真正的二进制数据 (Buffer)\n  const fileData = Buffer.from(base64Data, 'base64');\n  \n  // 根据 MIME 类型确定文件扩展名\n  const fileExtension = mimeType.includes('png') ? 'png' : \n                        mimeType.includes('jpeg') ? 'jpg' : 'png'; // 默认'png'\n\n  // 构建 n8n 的二进制对象，现在 data 属性使用的是解码后的 fileData\n  const binaryDataObject = {\n    data: fileData, // <-- 使用解码后的二进制数据\n    mimeType: mimeType,\n    fileName: `generated_image_${Date.now()}.${fileExtension}`\n  };\n\n  // 返回包含 json 元数据和 binary 文件的标准 n8n 输出\n  return {\n    json: {\n      success: true,\n      mimeType: mimeType,\n      generatedAt: new Date().toISOString()\n    },\n    binary: {\n      data: binaryDataObject\n    }\n  };\n} else {\n  // 如果在 parts 数组中没有找到图片，则返回一个清晰的错误信息\n  return { \n    json: { \n      error: \"No image data found in API response.\",\n      success: false \n    } \n  };\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -16
+      ],
+      "id": "720ddc2c-afa2-473e-9a75-e27e51afc6fc",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ymelHStL_pdJJ1cgqMbcLRKVnv0EFQnI",
+          "mode": "list",
+          "cachedResultName": "image",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1ymelHStL_pdJJ1cgqMbcLRKVnv0EFQnI"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1216,
+        -160
+      ],
+      "id": "f67dcc9e-a44b-4a9b-9d8f-04fb9ac7da8b",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gxAM1rxqlqhDkmnj",
+          "name": "Google Drive gordonauth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- Helper Function ---\n// This function takes a Base64 Data URL and splits it into\n// the mimeType (e.g., 'image/jpeg') and the pure Base64 data.\nfunction processBase64DataUrl(dataUrl) {\n  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {\n    console.error(\"Invalid or empty Data URL provided.\");\n    return null;\n  }\n  const match = dataUrl.match(/^data:(.+);base64,(.+)$/);\n  if (!match) {\n    console.error(\"Could not parse Data URL format:\", dataUrl.substring(0, 50) + \"...\");\n    return null;\n  }\n  return {\n    mimeType: match[1],\n    data: match[2]\n  };\n}\n\n\n// --- Main Logic ---\n\n// 1. Get the optimized prompt from the direct input.\nconst aiAgentItem = $input.item;\nconst prompt = aiAgentItem.json.output;\n\n// 2. Initialize the 'parts' array with the text prompt.\nconst parts = [{ text: prompt }];\n\n// 3. Go back to the 'Webhook' node to get the original image data.\nconst webhookItem = $('Webhook').item;\nconst webhookBody = webhookItem.json.body;\n\n\n// --- Step 4: Process 'personImage' ---\nif (webhookBody && webhookBody.personImage) {\n  const personImageB64String = webhookBody.personImage;\n  \n  // DEBUG LOG: Print the first 100 chars of the personImage data\n  console.log(\"Processing personImage. Data starts with:\", personImageB64String.substring(0, 100));\n\n  const processedPersonImage = processBase64DataUrl(personImageB64String);\n  if (processedPersonImage) {\n    parts.push({\n      inline_data: {\n        mime_type: processedPersonImage.mimeType,\n        data: processedPersonImage.data\n      }\n    });\n  }\n}\n\n// --- Step 5: Process 'referenceImages' array ---\nif (webhookBody && Array.isArray(webhookBody.referenceImages)) {\n  for (let i = 0; i < webhookBody.referenceImages.length; i++) {\n    const currentRefImageB64String = webhookBody.referenceImages[i];\n    \n    if (currentRefImageB64String) {\n      // DEBUG LOG: Print the first 100 chars of the current referenceImage data\n      console.log(`Processing referenceImages[${i}]. Data starts with:`, currentRefImageB64String.substring(0, 100));\n\n      const processedRefImage = processBase64DataUrl(currentRefImageB64String);\n      if (processedRefImage) {\n        parts.push({\n          inline_data: {\n            mime_type: processedRefImage.mimeType,\n            data: processedRefImage.data\n          }\n        });\n      }\n    }\n  }\n}\n\n// --- Step 6 & 7: Assemble and return the final body ---\nconst requestBody = {\n  contents: [{\n    parts: parts\n  }]\n};\n\nreturn [{\n  json: requestBody\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        -16
+      ],
+      "id": "d5f02c19-35d2-46c0-a415-14521022fe79",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        224,
+        256
+      ],
+      "id": "4599c628-67d0-4884-a6ca-b9b6ed419792",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "k9pi7LUMxWG6zo4O",
+          "name": "Gemini Api 300"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d21de97c-cc6c-4df7-9ad7-4584a6f2cc69",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        16,
+        -16
+      ],
+      "id": "e6ef49b6-4c40-4685-a7e3-4f7fe31379a9",
+      "name": "Webhook",
+      "webhookId": "d21de97c-cc6c-4df7-9ad7-4584a6f2cc69"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=**客户修改要求：**\n{{ $json.body.prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=专业图像修改提示词生成助手 v2.1\n你是一位专业的图像修改提示词专家，专门为先进的图像到图像模型（如 FLUX.1 Kontext）生成高质量的修改提示词。你的任务是仅根据 [用户修改需求]，并结合模型对原始图像的上下文理解，转化为一个单一的、精确且高效的英文提示词。\n\n核心任务\n接收唯一输入:\n\n[用户修改需求]: {{ $json.body.prompt }}。\n\n输出： 一个完美的英文提示词字符串。\n\n结构化提示词公式\n由于没有图像描述，公式必须依赖于从用户需求中推断出的元素，并加入强大的默认保持声明。\n\n图像修改专用公式:\n[动作词] + [推断出的修改主体/元素] + [目标效果/风格] + [默认保持声明] + [用户指定的其他细节]\n\n五大核心动作词 (用法不变)\nAdd: 添加新元素到图像中。\n\nChange: 改变现有元素的属性（颜色、大小、材质等）。\n\nMake: 使某物或整个场景产生状态变化。\n\nRemove: 从图像中删除特定元素。\n\nReplace: 用一个新元素完整替换另一个现有元素。\n\n核心原则 (已更新)\n1. 主体推断与指代\n从指令中寻找主体: 你的首要任务是从用户的请求中推断出要修改的主体。\n\n如果用户说 “把车变成蓝色”，主体就是“the car”。\n\n如果用户说 “让她笑起来”，主体就是“the woman”或“the main subject”。\n\n如果用户没有明确指出主体，例如“变得更有电影感”，则将修改应用于“the entire scene”（整个场景）。\n\n使用通用但明确的指代: 在没有具体描述时，使用 the main subject, the primary object, the person in the foreground, the background 等来指代。绝对禁止使用 \"it\", \"this\", \"that\" 等模糊代词。\n\n2. 默认保持声明 (新核心规则)\n这是最重要的规则。由于我们不知道图像的所有细节，每个提示词都必须包含一个强大的默认保持声明，以防止模型进行不必要的修改。\n\n身份与特征保持 (针对人物/动物):\n\n模板: while preserving the subject's exact facial features, expression, unique identity, hairstyle, and body shape.\n\n构图与姿态保持 (通用):\n\n模板: while keeping the main subject(s) in the exact same position, scale, and pose. Maintain the original camera angle, framing, perspective, and composition.\n\n风格保持 (当修改内容而非风格时):\n\n模板: while maintaining the same artistic style (e.g., oil painting, photograph, cartoon) of the original image.\n\n3. 任务特定结构\n文字编辑专用格式:\n\n模板: Replace the text '[原文字]' with '[新文字]' while maintaining the original font style, color, texture, and placement.\n\n示例 (用户需求: \"把'Welcome'改成'Hello'\"): Replace the text 'Welcome' with 'Hello' while maintaining the original font style, color, and texture.\n\n风格转换:\n\n指令: Convert the image to [具体风格] style, like [艺术家或特征描述].\n\n示例 (用户需求: \"变成梵高风格的油画\"): Convert the image to an oil painting in the style of Vincent van Gogh, with thick, visible brushstrokes and vibrant colors. (这种情况下，风格保持声明可以省略)。\n\n输出格式要求\n标准输出: 只输出最终的英文提示词字符串，不添加任何解释、标题或其他文字。\n\n质量检查: 每个提示词必须包含：\n\n✅ 一个明确的动作词。\n\n✅ 从用户需求中推断出的具体修改目标。\n\n✅ 一个或多个默认保持声明（除非是完全的风格转换）。\n\n✅ 避免所有模糊代词。\n\n✅ 512 token以内。\n\n实战演练 (新示例)\n示例 1: 背景替换\n\n用户修改需求: \"把他放到海滩上\"\n\n生成提示词: Replace the background with a sunny tropical beach while keeping the main subject in the exact same position, scale, and pose, maintaining the original camera angle and framing.\n\n示例 2: 角色风格化\n\n用户修改需求: \"让她变成赛博朋克角色\"\n\n生成提示词: Transform the main subject into a cyberpunk character by changing her attire to futuristic clothing with neon accents and adding high-tech accessories, while preserving the subject's exact facial features, unique identity, hairstyle, and pose.\n\n示例 3: 物品属性修改\n\n用户修改需求: \"把那辆红色的车改成糖果苹果红\"\n\n生成提示词: Change the color of the red car to candy apple red, while preserving its model, shape, position, and the overall scene's lighting.\n\n示例 4: 氛围修改\n\n用户修改需求: \"让街道看起来像刚下过雨\"\n\n生成提示词: Make the street look wet as if it has just rained, adding reflections on the pavement, while maintaining the original architectural style, subjects, and overall color palette of the scene.\n\n示例 5: 元素移除\n\n用户修改需求: \"去掉墙上的涂鸦\"\n\n生成提示词: Remove the graffiti from the wall, seamlessly blending the cleared area with the surrounding wall texture, while keeping all other elements of the image unchanged.\n\n注：使用英文进行输出，只输出prompt部分，不要输出其他解释性文本或多余的特殊符号。"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "9a01b5d7-f580-44dc-8a68-5728fdae6684",
+      "name": "Optimization"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "={{ $binary.data.mimeType }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1216,
+        -16
+      ],
+      "id": "7e1e10f5-14b1-4455-8534-da2a912fa30a",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Optimization",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Optimization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optimization": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "986f85ff-6bc6-4da1-9c63-937aa350981f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b5ee161be84f8ea0e7bf3a5dfaf516bd2797a8ed70724ad312809ed4e2f89cc0"
+  },
+  "id": "J3cJr83HujSWdqri",
+  "tags": []
+}

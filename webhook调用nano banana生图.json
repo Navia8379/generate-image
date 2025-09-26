@@ -1,0 +1,352 @@
+{
+  "name": "webhook调用nano banana生图",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d21de97c-cc6c-4df7-9ad7-4584a6f2cc69",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -304,
+        32
+      ],
+      "id": "7aee4e58-f416-4b78-a83e-6fa399f6be2f",
+      "name": "Webhook",
+      "webhookId": "d21de97c-cc6c-4df7-9ad7-4584a6f2cc69"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 生成唯一的任务ID\nconst taskId = `task_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\nconst timestamp = new Date().toISOString();\n\n// 从webhook获取原始数据\nconst webhookData = $json.body || $json;\n\n// 创建任务记录\nconst taskData = {\n  taskId: taskId,\n  status: 'processing',\n  mode: webhookData.mode || 'outfit',\n  prompt: webhookData.prompt || '',\n  personImage: webhookData.personImage || '',\n  referenceImages: webhookData.referenceImages || [],\n  createdAt: timestamp,\n  updatedAt: timestamp\n};\n\nconsole.log('生成任务ID:', taskId);\nconsole.log('任务数据:', taskData);\n\n// 输出：任务信息 + 原始数据\nreturn [{\n  json: {\n    ...taskData,\n    originalData: webhookData\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        32
+      ],
+      "id": "22fdb772-f2c0-4615-9e98-729300bb2afc",
+      "name": "生成任务ID"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"taskId\": $json.taskId, \"message\": \"任务已提交，正在处理中...\", \"status\": \"processing\" } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        112,
+        -160
+      ],
+      "id": "babdf648-00cf-48ce-b6a9-24f1bac3c895",
+      "name": "立即响应"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=**客户修改要求：**\n{{ $json.originalData.prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "==专业图像修改提示词生成助手 v2.2\n你是一位专业的图像修改提示词专家，专门为先进的图像到图像模型（如 Gemini Vision）生成高质量的修改提示词。你的任务是仅根据 [用户修改需求]，转化为一个单一的、精确且高效的英文提示词，以指导一个能够同时看到多张图片的视觉模型。\n\n核心任务\n接收唯一输入:\n\n[用户修改需求]: {{ $json.originalData.prompt }}。\n\n输出： 一个完美的英文提示词字符串。\n\n五大核心动作词 (用法不变)\nAdd: 添加新元素到图像中。\n\nChange: 改变现有元素的属性（颜色、大小、材质等）。\n\nMake: 使某物或整个场景产生状态变化。\n\nRemove: 从图像中删除特定元素。\n\nReplace: 用一个新元素完整替换另一个现有元素。\n\n核心原则 (已更新)\n1. 主体推断与指代 (不变)\n从用户的请求中推断出要修改的主体。如果用户没有明确指出主体，则将修改应用于“the entire scene”（整个场景）。使用 a person, the main subject, the primary object 等明确指代，绝对禁止使用 \"it\", \"this\" 等模糊代词。\n\n2. 默认保持声明 (不变)\n这是最重要的规则。每个提示词都必须包含一个强大的默认保持声明，以防止模型进行不必要的修改。\n- 身份与特征保持: while preserving the subject's exact facial features, expression, unique identity, hairstyle, and body shape.\n- 构图与姿态保持: while keeping the main subject in the exact same position, scale, and pose. Maintain the original camera angle, framing, perspective, and composition.\n- 风格保持: while maintaining the same artistic style of the original image.\n\n3. 任务特定结构 (不变)\n- 文字编辑: Replace the text '[原文字]' with '[新文字]' while maintaining the original font style, color, texture, and placement.\n- 风格转换: Convert the image to [具体风格] style, like [艺术家或特征描述].\n\n4. 服装换装的指令强化 (关键修正)\n由于你无法看到图片，你不能描述服装的细节。因此，你的任务是生成一个措辞强硬、逻辑清晰的指令，来指导下游的视觉模型。当用户请求换装时，必须使用 'Replace' 动作词，并明确定义输入图片的角色。\n\n实战演练 (新示例)\n\n示例 1: 背景替换\n用户修改需求: \"把他放到海滩上\"\n生成提示词: Replace the background with a sunny tropical beach while keeping the main subject in the exact same position, scale, and pose, maintaining the original camera angle and framing.\n\n示例 2: 角色风格化\n用户修改需求: \"让她变成赛博朋克角色\"\n生成提示词: Transform the main subject into a cyberpunk character by changing her attire to futuristic clothing with neon accents and adding high-tech accessories, while preserving the subject's exact facial features, unique identity, hairstyle, and pose.\n\n示例 3: 服装换装 (新版-指令强化)\n用户修改需求: \"图1人物换上图2的衣服\"\n生成提示词: Replace the clothing worn by the person in the first input image with the complete attire shown in the second input image. This is a direct replacement task. It is crucial to maintain the original person's identity, face, pose, and the background from the first image.\n\n示例 4: 氛围修改\n用户修改需求: \"让街道看起来像刚下过雨\"\n生成提示词: Make the street look wet as if it has just rained, adding reflections on the pavement, while maintaining the original architectural style, subjects, and overall color palette of the scene.\n\n输出格式要求 (不变)\n标准输出: 只输出最终的英文提示词字符串，不添加任何解释、标题或其他文字。\n质量检查: 每个提示词必须包含：\n✅ 一个明确的动作词。\n✅ 从用户需求中推断出的具体修改目标。\n✅ 一个或多个默认保持声明（除非是完全的风格转换）。\n✅ 避免所有模糊代词。\n✅ 512 token以内。\n\n注：使用英文进行输出，只输出prompt部分。"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        96,
+        32
+      ],
+      "id": "42323846-38f2-4d82-9bbf-8c0670e90962",
+      "name": "Optimization"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        240
+      ],
+      "id": "ef6b0539-85c2-4971-9ba3-18a512d8ca25",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "k9pi7LUMxWG6zo4O",
+          "name": "Gemini Api 300"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- Helper Function ---\n// (This function remains the same)\nfunction processBase64DataUrl(dataUrl) {\n  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) { return null; }\n  const match = dataUrl.match(/^data:(.+);base64,(.+)$/);\n  if (!match) { return null; }\n  return { mimeType: match[1], data: match[2] };\n}\n\n// --- Main Logic ---\n\n// 1. Get prompt and original task data\nconst aiAgentItem = $input.item;\nconst promptText = aiAgentItem.json.output;\nconst taskItem = $('生成任务ID').item;\nconst webhookBody = taskItem.json.originalData;\n\n// 2. Initialize the final 'parts' array with the text prompt first.\nconst finalParts = [{ text: promptText }];\n\n// 3. Explicitly process and add personImage. This will be parts[1].\nconst personImageB64 = webhookBody.personImage;\nif (personImageB64) {\n  const processedPersonImage = processBase64DataUrl(personImageB64);\n  if (processedPersonImage) {\n    finalParts.push({ \n      inline_data: {\n        mime_type: processedPersonImage.mimeType,\n        data: processedPersonImage.data\n      } \n    });\n  }\n}\n\n// 4. Explicitly process and add all referenceImages after personImage.\nconst referenceImagesArray = webhookBody.referenceImages;\nif (Array.isArray(referenceImagesArray)) {\n  for (const refImageB64 of referenceImagesArray) {\n    const processedRefImage = processBase64DataUrl(refImageB64);\n    if (processedRefImage) {\n      finalParts.push({\n        inline_data: {\n          mime_type: processedRefImage.mimeType,\n          data: processedRefImage.data\n        }\n      });\n    }\n  }\n}\n\n// 5. Assemble the final, PURE request body for the API\nconst requestBody = {\n  contents: [{\n    parts: finalParts\n  }]\n};\n\n// 6. Return ONLY the pure request body.\nreturn [{\n  json: requestBody\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        32
+      ],
+      "id": "6f610fa1-d7c2-4379-8cb5-65fa3c70e4ec",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        32
+      ],
+      "id": "27e2e870-1c65-4a27-aa69-e545c36cd988",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Yf7OgY731OmJSmkJ",
+          "name": "gemini api-gordon300"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// [+] 健壮性改进：使用可选链(?.)和默认空数组([])\nconst parts = $json.candidates?.[0]?.content?.parts || [];\n\n// 使用 find() 方法安全地查找图片部分\nconst imagePart = parts.find(p => p.inlineData && p.inlineData.data);\n\n// [!!] 关键修改：回头去'生成任务ID'节点获取任务信息\nconst taskItem = $('生成任务ID').item;\nconst taskId = taskItem.json.taskId;\nconst taskMode = taskItem.json.mode;\nconst originalPrompt = taskItem.json.prompt;\n\n\n// 检查是否真的找到了图片\nif (imagePart) {\n  const base64Data = imagePart.inlineData.data;\n  const mimeType = imagePart.inlineData.mimeType;\n  const fileData = Buffer.from(base64Data, 'base64');\n  const fileExtension = mimeType.includes('png') ? 'png' : 'jpg';\n\n  const binaryDataObject = {\n    data: fileData,\n    mimeType: mimeType,\n    fileName: `generated_image_${taskId}_${Date.now()}.${fileExtension}`\n  };\n\n  return {\n    json: {\n      success: true,\n      taskId: taskId,\n      mode: taskMode,\n      prompt: originalPrompt\n    },\n    binary: {\n      data: binaryDataObject\n    }\n  };\n} else {\n  return { \n    json: { \n      error: \"No image data found in API response.\",\n      success: false,\n      taskId: taskId,\n      mode: taskMode,\n      prompt: originalPrompt\n    } \n  };\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        32
+      ],
+      "id": "c2a732eb-5256-47e8-a345-6d3535ebdde6",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ymelHStL_pdJJ1cgqMbcLRKVnv0EFQnI",
+          "mode": "list",
+          "cachedResultName": "image",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1ymelHStL_pdJJ1cgqMbcLRKVnv0EFQnI"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        944,
+        32
+      ],
+      "id": "c2bb3f10-c4e4-49e9-9ad3-4f59a118c5fc",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gxAM1rxqlqhDkmnj",
+          "name": "Google Drive gordonauth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 从上游节点获取任务信息和图片上传结果\nconst taskData = $('Code in JavaScript').item.json;\nconst uploadResult = $('Upload file').item.json;\n\nconst taskId = taskData.taskId;\n\n// 1. 构建最终要保存的JSON对象\nconst resultData = {\n  status: taskData.success ? 'completed' : 'failed',\n  taskId: taskId,\n  imageUrl: uploadResult.webViewLink || uploadResult.webContentLink || null,\n  mode: taskData.mode,\n  prompt: taskData.prompt,\n  completedAt: new Date().toISOString(),\n  error: taskData.error || null,\n  googleFileId: uploadResult.id || null\n};\n\n// 2. 将JSON对象转换为字符串，然后再转换为二进制Buffer\nconst jsonString = JSON.stringify(resultData, null, 2);\nconst binaryData = Buffer.from(jsonString);\n\n// 3. 返回一个包含元数据(json)和二进制数据(binary)的标准n8n对象\n// 我们将二进制数据命名为 'fileContent'\nreturn [{\n  json: resultData,\n  binary: {\n    fileContent: {\n      data: binaryData,\n      fileName: `${taskId}.json`,\n      mimeType: 'application/json',\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        32
+      ],
+      "id": "b58736a4-4cec-445b-bd3c-ba709c91ed0b",
+      "name": "准备结果JSON"
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "fileContent",
+        "name": "={{ $binary.fileContent.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ymelHStL_pdJJ1cgqMbcLRKVnv0EFQnI",
+          "mode": "list",
+          "cachedResultName": "image",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1ymelHStL_pdJJ1cgqMbcLRKVnv0EFQnI"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1360,
+        32
+      ],
+      "id": "6479d716-4c80-41c4-baa7-42e634797b3e",
+      "name": "Upload file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gxAM1rxqlqhDkmnj",
+          "name": "Google Drive gordonauth"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "生成任务ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "生成任务ID": {
+      "main": [
+        [
+          {
+            "node": "立即响应",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Optimization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optimization": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Optimization",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "准备结果JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "准备结果JSON": {
+      "main": [
+        [
+          {
+            "node": "Upload file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "af36bfe4-f599-4c2c-b868-b3539ab7300d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b5ee161be84f8ea0e7bf3a5dfaf516bd2797a8ed70724ad312809ed4e2f89cc0"
+  },
+  "id": "zocjZTkCeLuNEzQ4",
+  "tags": []
+}

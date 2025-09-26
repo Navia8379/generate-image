@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片URL修复测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        input, button, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #666;
+            border-radius: 5px;
+            background: #333;
+            color: white;
+        }
+        button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            border: none;
+            cursor: pointer;
+        }
+        button:hover { opacity: 0.8; }
+        .result {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success { border-left: 5px solid #4caf50; }
+        .error { border-left: 5px solid #f44336; }
+        .warning { border-left: 5px solid #ff9800; }
+        .image-preview {
+            max-width: 300px;
+            max-height: 300px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 图片URL修复测试</h1>
+    <p>测试n8n工作流修复后的效果</p>
+
+    <div class="container">
+        <h2>🎯 问题分析</h2>
+        <div class="result warning">
+发现的问题：
+• 解析结果节点有 imageUrl 字段
+• 格式化响应节点丢失了 imageUrl 字段  
+• 只保留了空的 images 数组
+
+解决方案：
+• 修改格式化响应节点的JavaScript代码
+• 同时支持 images 数组和 imageUrl 字段
+• 将单个 imageUrl 转换为 images 数组格式
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>🧪 模拟修复后的响应</h2>
+        <button onclick="simulateFixedResponse()">🚀 模拟修复后的查询响应</button>
+        <div id="simulationResult" class="result"></div>
+        <div id="imagePreview"></div>
+    </div>
+
+    <div class="container">
+        <h2>🔍 实际测试</h2>
+        <input type="text" id="testTaskId" placeholder="输入TaskID测试" value="task_1758889328186_9jcalb45g">
+        <button onclick="testActualQuery()">🔍 测试实际查询（需要先修复n8n工作流）</button>
+        <div id="actualResult" class="result"></div>
+        <div id="actualImagePreview"></div>
+    </div>
+
+    <div class="container">
+        <h2>📋 n8n工作流修复步骤</h2>
+        <div class="result success">
+修复步骤：
+
+1. 打开n8n查询工作流编辑器
+2. 找到"格式化响应"节点
+3. 将JavaScript代码替换为以下内容：
+
+const result = $json;
+
+const response = {
+  status: result.status,
+  taskId: result.taskId
+};
+
+if (result.status === 'completed') {
+  // 支持多种图片字段格式
+  if (result.images && Array.isArray(result.images) && result.images.length > 0) {
+    response.images = result.images;
+  } else if (result.imageUrl) {
+    // 如果有单个imageUrl，将其转换为数组格式
+    response.images = [result.imageUrl];
+    response.imageUrl = result.imageUrl; // 同时保留原始字段
+  } else if (result.image) {
+    response.images = [result.image];
+    response.imageUrl = result.image;
+  } else {
+    response.images = [];
+  }
+  
+  // 添加其他字段
+  response.mode = result.mode;
+  response.prompt = result.prompt;
+  response.completedAt = result.completedAt;
+  response.message = '任务已完成';
+  
+  // 如果有Google Drive文件ID，也包含进去
+  if (result.googleFileId) {
+    response.googleFileId = result.googleFileId;
+  }
+  
+} else if (result.status === 'failed') {
+  response.error = result.error || '生成失败';
+  response.message = '任务执行失败';
+} else if (result.status === 'processing') {
+  response.message = result.message || '任务仍在处理中，请稍后查询';
+} else if (result.status === 'error') {
+  response.error = result.error || '查询错误';
+  response.message = '查询任务时发生错误';
+}
+
+response.queryTime = new Date().toISOString();
+
+return [{
+  json: response
+}];
+
+4. 保存工作流
+5. 重新测试
+        </div>
+    </div>
+
+    <script>
+        function simulateFixedResponse() {
+            const resultDiv = document.getElementById('simulationResult');
+            const previewDiv = document.getElementById('imagePreview');
+            
+            // 模拟修复后的响应
+            const fixedResponse = {
+                "status": "completed",
+                "taskId": "task_1758889328186_9jcalb45g",
+                "images": ["https://drive.google.com/file/d/188IuYz0vtEFf2LVPbvN-Vk9LNfIjKlbi/view?usp=drivesdk"],
+                "imageUrl": "https://drive.google.com/file/d/188IuYz0vtEFf2LVPbvN-Vk9LNfIjKlbi/view?usp=drivesdk",
+                "mode": "outfit",
+                "prompt": "图1的人物穿着图2的衣服",
+                "completedAt": "2025-09-26T12:22:31.487Z",
+                "googleFileId": "188IuYz0vtEFf2LVPbvN-Vk9LNfIjKlbi",
+                "message": "任务已完成",
+                "queryTime": "2025-09-26T12:22:43.133Z"
+            };
+            
+            resultDiv.className = 'result success';
+            resultDiv.innerHTML = `✅ 修复后的响应格式:
+
+${JSON.stringify(fixedResponse, null, 2)}
+
+分析：
+• ✅ images 数组包含图片URL
+• ✅ imageUrl 字段也保留了
+• ✅ 包含Google Drive文件ID
+• ✅ 前端可以正确处理此格式`;
+
+            // 转换Google Drive链接并显示预览
+            const imageUrl = fixedResponse.imageUrl;
+            if (imageUrl && imageUrl.includes('drive.google.com')) {
+                const fileId = imageUrl.match(/\/file\/d\/([a-zA-Z0-9-_]+)/)?.[1];
+                if (fileId) {
+                    const directUrl = `https://drive.google.com/uc?export=view&id=${fileId}`;
+                    previewDiv.innerHTML = `
+                        <h4>🖼️ 图片预览：</h4>
+                        <p>原始URL: ${imageUrl}</p>
+                        <p>直接访问URL: ${directUrl}</p>
+                        <img src="${directUrl}" alt="生成的图片" class="image-preview" />
+                    `;
+                }
+            }
+        }
+
+        async function testActualQuery() {
+            const taskId = document.getElementById('testTaskId').value;
+            const resultDiv = document.getElementById('actualResult');
+            const previewDiv = document.getElementById('actualImagePreview');
+            
+            if (!taskId) {
+                alert('请输入TaskID');
+                return;
+            }
+            
+            const queryUrl = `https://webn8n.ban-butterfly.top/webhook/result-check-webhook/result-check/${taskId}`;
+            
+            try {
+                resultDiv.innerHTML = '⏳ 查询中...';
+                previewDiv.innerHTML = '';
+                
+                const response = await fetch(queryUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const result = await response.json();
+                
+                resultDiv.className = response.ok ? 'result success' : 'result error';
+                resultDiv.innerHTML = `状态: ${response.status}
+查询URL: ${queryUrl}
+
+响应数据:
+${JSON.stringify(result, null, 2)}
+
+分析:
+${analyzeResponse(result)}`;
+                
+                // 如果有图片URL，显示预览
+                if (result.images && result.images.length > 0) {
+                    showImagePreview(result.images[0], previewDiv);
+                } else if (result.imageUrl) {
+                    showImagePreview(result.imageUrl, previewDiv);
+                }
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 查询失败:\n${error.message}`;
+            }
+        }
+
+        function analyzeResponse(result) {
+            let analysis = '';
+            
+            if (result.status === 'completed') {
+                if (result.images && result.images.length > 0) {
+                    analysis += '✅ images 数组包含图片URL\n';
+                } else {
+                    analysis += '❌ images 数组为空\n';
+                }
+                
+                if (result.imageUrl) {
+                    analysis += '✅ imageUrl 字段存在\n';
+                } else {
+                    analysis += '❌ imageUrl 字段缺失\n';
+                }
+                
+                if (result.googleFileId) {
+                    analysis += '✅ googleFileId 字段存在\n';
+                }
+                
+                if (result.images && result.images.length > 0 || result.imageUrl) {
+                    analysis += '🎉 修复成功！前端可以正确显示图片\n';
+                } else {
+                    analysis += '⚠️ 仍需修复格式化响应节点\n';
+                }
+            } else {
+                analysis += `任务状态: ${result.status}\n`;
+            }
+            
+            return analysis;
+        }
+
+        function showImagePreview(imageUrl, container) {
+            if (imageUrl && imageUrl.includes('drive.google.com')) {
+                const fileId = imageUrl.match(/\/file\/d\/([a-zA-Z0-9-_]+)/)?.[1];
+                if (fileId) {
+                    const directUrl = `https://drive.google.com/uc?export=view&id=${fileId}`;
+                    container.innerHTML = `
+                        <h4>🖼️ 图片预览：</h4>
+                        <p>原始URL: ${imageUrl}</p>
+                        <p>直接访问URL: ${directUrl}</p>
+                        <img src="${directUrl}" alt="生成的图片" class="image-preview" 
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+                        <p style="display:none; color: red;">图片加载失败，可能需要权限</p>
+                    `;
+                }
+            }
+        }
+
+        // 页面加载时显示模拟结果
+        window.onload = function() {
+            simulateFixedResponse();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>n8n响应格式调试工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        input, button, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #666;
+            border-radius: 5px;
+            background: #333;
+            color: white;
+        }
+        button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            border: none;
+            cursor: pointer;
+        }
+        button:hover { opacity: 0.8; }
+        .result {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success { border-left: 5px solid #4caf50; }
+        .error { border-left: 5px solid #f44336; }
+        .warning { border-left: 5px solid #ff9800; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        .field-analysis {
+            background: #333;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border-left: 3px solid #8b5cf6;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 n8n响应格式调试工具</h1>
+    <p>用于分析n8n查询工作流返回的数据格式，帮助定位图片URL字段</p>
+
+    <div class="container">
+        <h2>📋 当前已知的响应格式</h2>
+        <div class="result success">
+从您的测试可以看到，查询返回的格式如下：
+{
+    "status": "completed",
+    "taskId": "task_1758889172025_rd5dk65fd",
+    "images": [],  // ← 这里是空数组！
+    "mode": "outfit",
+    "prompt": "图1中的人物穿着图2的衣服",
+    "completedAt": "2025-09-26T12:19:52.898Z", 
+    "message": "任务完成！我到的图片",
+    "queryTime": "2025-09-26T12:20:07.621Z"
+}
+
+问题分析：
+✅ 查询工作流正常工作
+✅ 任务状态为 "completed"
+❌ images 数组为空 []
+❌ 没有其他图片URL字段
+
+结论：生成工作流没有正确保存图片URL到结果文件中
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>🔍 手动测试查询响应</h2>
+        <input type="text" id="taskId" placeholder="输入TaskID" value="task_1758889172025_rd5dk65fd">
+        <input type="text" id="queryUrl" placeholder="查询URL" value="https://webn8n.ban-butterfly.top/webhook/result-check-webhook/result-check">
+        <button onclick="testQuery()">🔍 查询并分析响应</button>
+        <div id="queryResult" class="result"></div>
+    </div>
+
+    <div class="grid">
+        <div class="container">
+            <h3>📊 字段分析</h3>
+            <div id="fieldAnalysis" class="result"></div>
+        </div>
+
+        <div class="container">
+            <h3>🔧 可能的解决方案</h3>
+            <div class="result warning">
+可能的问题和解决方案：
+
+1. 生成工作流问题：
+   • 检查生成工作流是否正确保存了图片URL
+   • 确认图片生成后是否写入到结果文件
+   • 检查结果文件的字段名是否正确
+
+2. 字段名不匹配：
+   • 可能使用了不同的字段名
+   • 检查是否是 imageUrl、imageUrls、url、urls等
+   • 可能图片URL在嵌套对象中
+
+3. 生成工作流配置：
+   • 确认生成完成后的写入逻辑
+   • 检查Google Drive或其他存储的链接格式
+   • 验证权限设置是否正确
+
+建议操作：
+1. 检查n8n生成工作流的执行日志
+2. 查看生成工作流的最后几个节点
+3. 确认图片保存和URL写入逻辑
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>🧪 响应格式检测</h2>
+        <textarea id="customResponse" rows="10" placeholder="粘贴自定义响应JSON进行分析">
+{
+    "status": "completed",
+    "taskId": "task_test",
+    "images": ["https://example.com/image1.jpg", "https://example.com/image2.jpg"],
+    "mode": "outfit"
+}
+        </textarea>
+        <button onclick="analyzeCustomResponse()">🔍 分析自定义响应</button>
+        <div id="customAnalysis" class="result"></div>
+    </div>
+
+    <script>
+        async function testQuery() {
+            const taskId = document.getElementById('taskId').value;
+            const baseUrl = document.getElementById('queryUrl').value;
+            const resultDiv = document.getElementById('queryResult');
+            const analysisDiv = document.getElementById('fieldAnalysis');
+            
+            if (!taskId) {
+                alert('请输入TaskID');
+                return;
+            }
+            
+            const fullUrl = `${baseUrl}/${taskId}`;
+            
+            try {
+                resultDiv.innerHTML = '⏳ 查询中...';
+                analysisDiv.innerHTML = '';
+                
+                const response = await fetch(fullUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const responseText = await response.text();
+                
+                resultDiv.className = response.ok ? 'result success' : 'result error';
+                resultDiv.innerHTML = `状态: ${response.status}
+URL: ${fullUrl}
+
+原始响应:
+${responseText}`;
+                
+                if (response.ok) {
+                    try {
+                        const jsonData = JSON.parse(responseText);
+                        analyzeResponseFields(jsonData, analysisDiv);
+                    } catch (e) {
+                        analysisDiv.innerHTML = '⚠️ 响应不是有效的JSON格式';
+                    }
+                }
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 查询失败:\n${error.message}`;
+            }
+        }
+
+        function analyzeResponseFields(data, container) {
+            let analysis = '🔍 字段分析结果:\n\n';
+            
+            // 检查所有可能的图片字段
+            const imageFields = ['images', 'imageUrl', 'imageUrls', 'image', 'url', 'urls', 'result', 'output', 'data'];
+            let foundImageFields = [];
+            
+            function checkObject(obj, path = '') {
+                for (const [key, value] of Object.entries(obj)) {
+                    const currentPath = path ? `${path}.${key}` : key;
+                    
+                    if (imageFields.includes(key.toLowerCase())) {
+                        foundImageFields.push({
+                            field: currentPath,
+                            value: value,
+                            type: Array.isArray(value) ? 'array' : typeof value
+                        });
+                    }
+                    
+                    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                        checkObject(value, currentPath);
+                    }
+                }
+            }
+            
+            checkObject(data);
+            
+            analysis += `找到的图片相关字段:\n`;
+            if (foundImageFields.length === 0) {
+                analysis += '❌ 没有找到图片相关字段\n\n';
+            } else {
+                foundImageFields.forEach(field => {
+                    analysis += `✓ ${field.field}: ${field.type}\n`;
+                    if (Array.isArray(field.value)) {
+                        analysis += `  - 数组长度: ${field.value.length}\n`;
+                        analysis += `  - 内容: ${JSON.stringify(field.value)}\n`;
+                    } else {
+                        analysis += `  - 值: ${field.value}\n`;
+                    }
+                });
+                analysis += '\n';
+            }
+            
+            // 分析整体结构
+            analysis += `整体结构分析:\n`;
+            analysis += `• 根级字段: ${Object.keys(data).join(', ')}\n`;
+            analysis += `• 状态字段: ${data.status || '未找到'}\n`;
+            analysis += `• 任务ID: ${data.taskId || '未找到'}\n`;
+            
+            // 提供建议
+            analysis += `\n建议:\n`;
+            if (data.status === 'completed' && foundImageFields.length === 0) {
+                analysis += `❌ 任务已完成但没有图片字段\n`;
+                analysis += `🔧 需要检查生成工作流的图片保存逻辑\n`;
+            } else if (foundImageFields.length > 0) {
+                analysis += `✅ 找到图片字段，检查内容是否正确\n`;
+            }
+            
+            container.className = 'result';
+            container.innerHTML = analysis;
+        }
+
+        function analyzeCustomResponse() {
+            const responseText = document.getElementById('customResponse').value;
+            const analysisDiv = document.getElementById('customAnalysis');
+            
+            try {
+                const jsonData = JSON.parse(responseText);
+                analyzeResponseFields(jsonData, analysisDiv);
+            } catch (e) {
+                analysisDiv.className = 'result error';
+                analysisDiv.innerHTML = `❌ JSON解析失败: ${e.message}`;
+            }
+        }
+
+        // 页面加载时的默认分析
+        window.onload = function() {
+            const defaultResponse = {
+                "status": "completed",
+                "taskId": "task_1758889172025_rd5dk65fd",
+                "images": [],
+                "mode": "outfit", 
+                "prompt": "图1中的人物穿着图2的衣服",
+                "completedAt": "2025-09-26T12:19:52.898Z",
+                "message": "任务完成！我到的图片",
+                "queryTime": "2025-09-26T12:20:07.621Z"
+            };
+            
+            analyzeResponseFields(defaultResponse, document.getElementById('fieldAnalysis'));
+        };
+    </script>
+</body>
+</html>

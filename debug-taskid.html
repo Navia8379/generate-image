@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskID调试工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        input, button, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #666;
+            border-radius: 5px;
+            background: #333;
+            color: white;
+        }
+        button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            opacity: 0.8;
+        }
+        .result {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success { border-left: 5px solid #4caf50; }
+        .error { border-left: 5px solid #f44336; }
+        .warning { border-left: 5px solid #ff9800; }
+        .step {
+            background: #333;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 3px solid #8b5cf6;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 TaskID调试工具</h1>
+    <p>用于调试AI图像生成器中taskId的传递和查询过程</p>
+    
+    <div class="container">
+        <h2>📤 第一步：提交生成任务</h2>
+        <input type="text" id="webhookUrl" value="https://webn8n.ban-butterfly.top/webhook/d21de97c-cc6c-4df7-9ad7-4584a6f2cc69" placeholder="生成Webhook URL">
+        <textarea id="testData" rows="6" placeholder="测试数据">
+{
+  "mode": "outfit",
+  "personImage": "test_base64_data",
+  "prompt": "图1中的人物穿着图2的衣服",
+  "referenceImages": [],
+  "count": 1
+}
+        </textarea>
+        <button onclick="submitTask()">🚀 提交任务并记录TaskID</button>
+        <div id="submitResult" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>🔍 第二步：验证TaskID查询</h2>
+        <div class="step">
+            <strong>自动提取的TaskID：</strong>
+            <input type="text" id="extractedTaskId" readonly placeholder="将从上一步自动提取">
+        </div>
+        <div class="step">
+            <strong>查询URL配置：</strong>
+            <select id="queryFormat">
+                <option value="result-check">格式1: /webhook/result-check/{taskId}</option>
+                <option value="result-check-webhook">格式2: /webhook/result-check-webhook/{taskId}</option>
+                <option value="test-result-check">格式3: /webhook-test/result-check/{taskId}</option>
+            </select>
+        </div>
+        <button onclick="queryTask()">🔍 查询任务状态</button>
+        <div id="queryResult" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>🔄 第三步：模拟轮询过程</h2>
+        <button onclick="startPolling()">🔄 开始轮询（模拟前端行为）</button>
+        <button onclick="stopPolling()">⏹️ 停止轮询</button>
+        <div class="step">
+            <strong>轮询状态：</strong>
+            <span id="pollingStatus">未开始</span>
+        </div>
+        <div id="pollingResult" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>📊 调试信息总览</h2>
+        <div id="debugSummary" class="result"></div>
+    </div>
+
+    <script>
+        let currentTaskId = '';
+        let pollingInterval = null;
+        let pollingCount = 0;
+
+        const queryFormats = {
+            'result-check': 'https://webn8n.ban-butterfly.top/webhook/result-check',
+            'result-check-webhook': 'https://webn8n.ban-butterfly.top/webhook/result-check-webhook',
+            'test-result-check': 'https://webn8n.ban-butterfly.top/webhook-test/result-check'
+        };
+
+        // 生成taskId（模拟前端逻辑）
+        function generateTaskId() {
+            return `task_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        }
+
+        async function submitTask() {
+            const url = document.getElementById('webhookUrl').value;
+            const dataText = document.getElementById('testData').value;
+            const resultDiv = document.getElementById('submitResult');
+            
+            try {
+                resultDiv.innerHTML = '⏳ 提交任务中...';
+                
+                // 解析输入数据
+                const inputData = JSON.parse(dataText);
+                
+                // 添加taskId（模拟前端逻辑）
+                const taskId = generateTaskId();
+                const taskData = {
+                    ...inputData,
+                    taskId: taskId,
+                    timestamp: new Date().toISOString()
+                };
+                
+                console.log('🚀 发送数据:', taskData);
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(taskData)
+                });
+                
+                const result = await response.text();
+                let parsedResult = null;
+                
+                try {
+                    parsedResult = JSON.parse(result);
+                } catch (e) {
+                    // 如果不是JSON，直接显示文本
+                }
+                
+                // 确定最终的taskId
+                const finalTaskId = parsedResult?.taskId || taskId;
+                currentTaskId = finalTaskId;
+                
+                // 更新UI
+                document.getElementById('extractedTaskId').value = finalTaskId;
+                
+                resultDiv.className = response.ok ? 'result success' : 'result error';
+                resultDiv.innerHTML = `📤 任务提交结果:
+状态: ${response.status}
+前端生成的TaskID: ${taskId}
+n8n返回的TaskID: ${parsedResult?.taskId || '无'}
+最终使用的TaskID: ${finalTaskId}
+
+完整响应:
+${result}`;
+                
+                updateDebugSummary();
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 提交失败:\n${error.message}`;
+            }
+        }
+
+        async function queryTask() {
+            const taskId = document.getElementById('extractedTaskId').value;
+            const format = document.getElementById('queryFormat').value;
+            const resultDiv = document.getElementById('queryResult');
+            
+            if (!taskId) {
+                alert('请先提交任务获取TaskID');
+                return;
+            }
+            
+            const baseUrl = queryFormats[format];
+            const queryUrl = `${baseUrl}/${taskId}`;
+            
+            try {
+                resultDiv.innerHTML = '⏳ 查询中...';
+                
+                console.log('🔍 查询URL:', queryUrl);
+                
+                const response = await fetch(queryUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const result = await response.text();
+                
+                resultDiv.className = response.ok ? 'result success' : 'result error';
+                resultDiv.innerHTML = `🔍 查询结果:
+状态: ${response.status}
+查询URL: ${queryUrl}
+TaskID: ${taskId}
+
+响应内容:
+${result}`;
+                
+                updateDebugSummary();
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 查询失败:\n${error.message}`;
+            }
+        }
+
+        async function startPolling() {
+            if (pollingInterval) {
+                stopPolling();
+            }
+            
+            const taskId = document.getElementById('extractedTaskId').value;
+            if (!taskId) {
+                alert('请先提交任务获取TaskID');
+                return;
+            }
+            
+            pollingCount = 0;
+            document.getElementById('pollingStatus').textContent = '轮询中...';
+            document.getElementById('pollingResult').innerHTML = '🔄 开始轮询...\n';
+            
+            pollingInterval = setInterval(async () => {
+                pollingCount++;
+                const format = document.getElementById('queryFormat').value;
+                const baseUrl = queryFormats[format];
+                const queryUrl = `${baseUrl}/${taskId}`;
+                
+                try {
+                    const response = await fetch(queryUrl);
+                    const result = await response.text();
+                    
+                    const logEntry = `[${pollingCount}] ${new Date().toLocaleTimeString()}
+URL: ${queryUrl}
+状态: ${response.status}
+响应: ${result.substring(0, 200)}${result.length > 200 ? '...' : ''}
+${'='.repeat(50)}
+`;
+                    
+                    document.getElementById('pollingResult').innerHTML += logEntry;
+                    
+                    // 如果成功且状态为completed，停止轮询
+                    if (response.ok) {
+                        try {
+                            const jsonResult = JSON.parse(result);
+                            if (jsonResult.status === 'completed') {
+                                stopPolling();
+                                document.getElementById('pollingStatus').textContent = '完成';
+                            }
+                        } catch (e) {
+                            // 不是JSON，继续轮询
+                        }
+                    }
+                    
+                    // 最多轮询20次
+                    if (pollingCount >= 20) {
+                        stopPolling();
+                        document.getElementById('pollingStatus').textContent = '达到最大次数';
+                    }
+                    
+                } catch (error) {
+                    const logEntry = `[${pollingCount}] ${new Date().toLocaleTimeString()}
+❌ 错误: ${error.message}
+${'='.repeat(50)}
+`;
+                    document.getElementById('pollingResult').innerHTML += logEntry;
+                }
+            }, 5000); // 每5秒轮询一次
+        }
+
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+                document.getElementById('pollingStatus').textContent = '已停止';
+            }
+        }
+
+        function updateDebugSummary() {
+            const summary = `📊 调试信息总览:
+
+当前TaskID: ${currentTaskId}
+生成工作流URL: ${document.getElementById('webhookUrl').value}
+查询工作流URL: ${queryFormats[document.getElementById('queryFormat').value]}
+
+🔍 检查要点:
+1. TaskID是否正确传递？
+2. 查询URL格式是否正确？
+3. 查询工作流是否已激活？
+4. n8n日志中是否有查询请求？
+
+最后更新: ${new Date().toLocaleString()}`;
+            
+            document.getElementById('debugSummary').innerHTML = summary;
+        }
+
+        // 页面加载时初始化
+        window.onload = function() {
+            updateDebugSummary();
+        };
+    </script>
+</body>
+</html>

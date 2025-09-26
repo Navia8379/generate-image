@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webhook测试工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        input, button, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #666;
+            border-radius: 5px;
+            background: #333;
+            color: white;
+        }
+        button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            opacity: 0.8;
+        }
+        .result {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .success { border-left: 5px solid #4caf50; }
+        .error { border-left: 5px solid #f44336; }
+    </style>
+</head>
+<body>
+    <h1>🔧 n8n Webhook测试工具</h1>
+    
+    <div class="container">
+        <h2>📤 生成任务测试</h2>
+        <input type="text" id="webhookUrl" value="https://webn8n.ban-butterfly.top/webhook/d21de97c-cc6c-4df7-9ad7-4584a6f2cc69" placeholder="生成Webhook URL">
+        <textarea id="testData" rows="8" placeholder="测试数据 (JSON格式)">
+{
+  "mode": "outfit",
+  "personImage": "test_base64_image_data",
+  "prompt": "测试换装效果",
+  "referenceImages": [],
+  "count": 1
+}
+        </textarea>
+        <button onclick="testGeneration()">🚀 测试生成任务</button>
+        <div id="generationResult" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>🔍 查询任务测试</h2>
+        <input type="text" id="taskId" placeholder="任务ID (例如: task_1758876004196_bk4h7jrkz)">
+        <input type="text" id="queryUrl" value="https://webn8n.ban-butterfly.top/webhook-test/result-check-webhook/result-check" placeholder="查询Webhook URL">
+        <select id="urlFormat" onchange="updateQueryUrl()">
+            <option value="test-result-check-webhook" selected>格式1: /webhook-test/result-check-webhook/result-check/{taskId}</option>
+            <option value="result-check-webhook">格式2: /webhook/result-check-webhook/result-check/{taskId}</option>
+            <option value="result-check">格式3: /webhook/result-check/{taskId}</option>
+            <option value="test-result-check">格式4: /webhook-test/result-check/{taskId}</option>
+        </select>
+        <button onclick="testQuery()">🔍 测试查询任务</button>
+        <div id="queryResult" class="result"></div>
+    </div>
+
+    <div class="container">
+        <h2>🔧 常用测试URL</h2>
+        <p><strong>生产环境：</strong></p>
+        <ul>
+            <li>生成: https://webn8n.ban-butterfly.top/webhook/d21de97c-cc6c-4df7-9ad7-4584a6f2cc69</li>
+            <li>查询: https://webn8n.ban-butterfly.top/webhook/result-check/{taskId}</li>
+        </ul>
+        <p><strong>测试环境：</strong></p>
+        <ul>
+            <li>生成: https://webn8n.ban-butterfly.top/webhook-test/...</li>
+            <li>查询: https://webn8n.ban-butterfly.top/webhook-test/result-check/{taskId}</li>
+        </ul>
+    </div>
+
+    <script>
+        async function testGeneration() {
+            const url = document.getElementById('webhookUrl').value;
+            const data = document.getElementById('testData').value;
+            const resultDiv = document.getElementById('generationResult');
+            
+            try {
+                resultDiv.innerHTML = '⏳ 发送请求中...';
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: data
+                });
+                
+                const result = await response.text();
+                
+                resultDiv.className = response.ok ? 'result success' : 'result error';
+                resultDiv.innerHTML = `状态: ${response.status}\n\n响应:\n${result}`;
+                
+                // 如果成功，尝试提取taskId
+                if (response.ok) {
+                    try {
+                        const jsonResult = JSON.parse(result);
+                        if (jsonResult.taskId) {
+                            document.getElementById('taskId').value = jsonResult.taskId;
+                        }
+                    } catch (e) {
+                        console.log('响应不是JSON格式');
+                    }
+                }
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 请求失败:\n${error.message}`;
+            }
+        }
+
+        async function testQuery() {
+            const taskId = document.getElementById('taskId').value;
+            const baseUrl = document.getElementById('queryUrl').value;
+            const resultDiv = document.getElementById('queryResult');
+            
+            if (!taskId) {
+                alert('请输入任务ID');
+                return;
+            }
+            
+            const url = `${baseUrl}/${taskId}`;
+            
+            try {
+                resultDiv.innerHTML = '⏳ 查询中...';
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const result = await response.text();
+                
+                resultDiv.className = response.ok ? 'result success' : 'result error';
+                resultDiv.innerHTML = `状态: ${response.status}\n请求URL: ${url}\n\n响应:\n${result}`;
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 查询失败:\n${error.message}`;
+            }
+        }
+
+        function updateQueryUrl() {
+            const format = document.getElementById('urlFormat').value;
+            const baseUrls = {
+                'test-result-check-webhook': 'https://webn8n.ban-butterfly.top/webhook-test/result-check-webhook/result-check',
+                'result-check-webhook': 'https://webn8n.ban-butterfly.top/webhook/result-check-webhook/result-check',
+                'result-check': 'https://webn8n.ban-butterfly.top/webhook/result-check',
+                'test-result-check': 'https://webn8n.ban-butterfly.top/webhook-test/result-check'
+            };
+            document.getElementById('queryUrl').value = baseUrls[format];
+        }
+
+        // 页面加载时设置一个测试taskId
+        window.onload = function() {
+            document.getElementById('taskId').value = 'task_1758876004196_bk4h7jrkz';
+        };
+    </script>
+</body>
+</html>

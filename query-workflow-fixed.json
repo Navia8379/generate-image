@@ -1,0 +1,296 @@
+{
+  "name": "结果查询工作流 (修正版)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "result-check/{{ $all.path[1] }}",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "query-webhook",
+      "name": "查询Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        16,
+        -16
+      ],
+      "webhookId": "result-check-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 从URL路径中提取taskId\nconst taskId = $json.params.taskId;\n\nif (!taskId) {\n  throw new Error('URL路径中缺少taskId参数');\n}\n\nreturn [\n  {\n    json: {\n      taskId: taskId,\n      requestTime: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "id": "extract-task-id",
+      "name": "提取TaskID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $('查找文件').items.length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "if-found",
+      "name": "是否找到?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const binaryData = $binary.data;\nconst jsonString = binaryData.toString();\nconst resultData = JSON.parse(jsonString);\n\nreturn [{\n  json: {\n    ...resultData,\n    found: true\n  }\n}];"
+      },
+      "id": "parse-result-code",
+      "name": "解析结果",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $json;\n\nconst response = {\n  status: result.status,\n  taskId: result.taskId\n};\n\nif (result.status === 'completed') {\n  response.images = result.images || [];\n  response.mode = result.mode;\n  response.prompt = result.prompt;\n  response.completedAt = result.completedAt;\n  response.message = '任务已完成';\n} else if (result.status === 'failed') {\n  response.error = result.error || '生成失败';\n  response.message = '任务执行失败';\n} else if (result.status === 'processing') {\n  response.message = result.message || '任务仍在处理中，请稍后查询';\n} else if (result.status === 'error') {\n  response.error = result.error || '查询错误';\n  response.message = '查询任务时发生错误';\n}\n\nresponse.queryTime = new Date().toISOString();\n\nreturn [{\n  json: response\n}];"
+      },
+      "id": "format-response",
+      "name": "格式化响应",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        },
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "id": "respond-result",
+      "name": "返回结果",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1472,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "processing"
+            },
+            {
+              "name": "taskId",
+              "value": "={{ $('提取TaskID').item.json.taskId }}"
+            },
+            {
+              "name": "message",
+              "value": "任务仍在处理中，请稍后查询"
+            },
+            {
+              "name": "found",
+              "value": false
+            }
+          ]
+        },
+        "options": {
+          "dotNotation": true
+        }
+      },
+      "id": "set-processing-status",
+      "name": "设置处理中状态",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2.3,
+      "position": [
+        848,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "list",
+        "limit": 1,
+        "options": {
+          "fileName": "={{ $json.taskId }}.json"
+        }
+      },
+      "id": "find-file-drive",
+      "name": "查找文件",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        432,
+        -16
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gxAM1rxqlqhDkmnj",
+          "name": "Google Drive gordonauth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": "={{ $('查找文件').item.json.id }}",
+        "options": {}
+      },
+      "id": "download-file-drive",
+      "name": "下载文件内容",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        848,
+        -16
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gxAM1rxqlqhDkmnj",
+          "name": "Google Drive gordonauth"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "查询Webhook": {
+      "main": [
+        [
+          {
+            "node": "提取TaskID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提取TaskID": {
+      "main": [
+        [
+          {
+            "node": "查找文件",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "是否找到?": {
+      "main": [
+        [
+          {
+            "node": "下载文件内容",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "设置处理中状态",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "解析结果": {
+      "main": [
+        [
+          {
+            "node": "格式化响应",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "格式化响应": {
+      "main": [
+        [
+          {
+            "node": "返回结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "设置处理中状态": {
+      "main": [
+        [
+          {
+            "node": "格式化响应",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查找文件": {
+      "main": [
+        [
+          {
+            "node": "是否找到?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "下载文件内容": {
+      "main": [
+        [
+          {
+            "node": "解析结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
