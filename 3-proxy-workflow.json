@@ -1,0 +1,89 @@
+{
+    "name": "3. 图片代理工作流",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "GET",
+          "path": "get-image/:fileId",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "id": "proxy-webhook",
+        "name": "获取图片请求",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "resource": "file",
+          "operation": "download",
+          "fileId": "={{ $json.params.fileId }}",
+          "options": {}
+        },
+        "id": "proxy-download",
+        "name": "从云盘下载图片",
+        "type": "n8n-nodes-base.googleDrive",
+        "typeVersion": 3,
+        "position": [
+          200,
+          0
+        ],
+        "credentials": {
+          "googleDriveOAuth2Api": {
+            "id": "YOUR_CREDENTIAL_ID",
+            "name": "SET YOUR GOOGLE DRIVE CREDENTIAL"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "options": {
+            "responseHeaders": {
+              "entries": [
+                {
+                  "name": "Content-Type",
+                  "value": "={{ $binary.data.mimeType }}"
+                }
+              ]
+            }
+          }
+        },
+        "id": "proxy-respond",
+        "name": "返回图片数据",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.4,
+        "position": [
+          400,
+          0
+        ]
+      }
+    ],
+    "connections": {
+      "获取图片请求": {
+        "main": [
+          [
+            {
+              "node": "从云盘下载图片",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "从云盘下载图片": {
+        "main": [
+          [
+            {
+              "node": "返回图片数据",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  }

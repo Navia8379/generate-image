@@ -1,7 +1,7 @@
 import { AIOutfitRequest, StyleTransferRequest, GeneratedImage } from '../types';
 
 const WEBHOOK_URL = 'https://webn8n.ban-butterfly.top/webhook/d21de97c-cc6c-4df7-9ad7-4584a6f2cc69';
-const RESULT_CHECK_URL = 'https://webn8n.ban-butterfly.top/webhook-test/result-check-webhook/result-check'; // 结果查询接口
+const RESULT_CHECK_URL = 'https://webn8n.ban-butterfly.top/webhook/result-check-webhook/result-check'; // 结果查询接口
 
 // 提交生成任务到n8n
 async function submitGenerationTask(data: any): Promise<{ taskId: string; success: boolean; error?: any }> {
@@ -79,7 +79,6 @@ async function pollForResults(taskId: string, onProgress?: (status: string) => v
   console.log(`🔥 pollForResults函数已启动 - ${new Date().toISOString()}`);
   
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    let lastError = null;
     let response = null;
     
     // 尝试不同的URL格式，直到找到有效的
@@ -110,7 +109,6 @@ async function pollForResults(taskId: string, onProgress?: (status: string) => v
         }
       } catch (error) {
         console.log(`❌ URL请求失败: ${url}，错误:`, error);
-        lastError = error;
         continue; // 尝试下一个URL
       }
     }
@@ -146,7 +144,7 @@ async function pollForResults(taskId: string, onProgress?: (status: string) => v
           
           if (result.images && Array.isArray(result.images) && result.images.length > 0) {
             // 过滤掉空值
-            imageUrls = result.images.filter(url => url && url.trim() !== '');
+            imageUrls = result.images.filter((url: string) => url && url.trim() !== '');
             console.log('📊 使用images数组:', imageUrls);
           } else if (result.imageUrl) {
             imageUrls = [result.imageUrl];
@@ -180,11 +178,41 @@ async function pollForResults(taskId: string, onProgress?: (status: string) => v
             }
           }
           
-          // 直接使用n8n返回的正确格式URL（已经是可直接显示的格式）
-          const processedUrls = imageUrls.map(url => {
-            console.log(`🔍 使用n8n返回的URL: ${url}`);
-            return url;
-          });
+          // 处理工作流3返回的URL，这些URL指向base64格式的JSON数据
+          // 需要先获取JSON数据，然后提取其中的dataUri字段
+          const processedUrls = await Promise.all(imageUrls.map(async (url: string) => {
+            console.log(`🔍 获取工作流3数据: ${url}`);
+            try {
+              const response = await fetch(url);
+              if (response.ok) {
+                const imageData = await response.json();
+                console.log('📄 工作流3返回的数据:', imageData);
+                
+                // 检查是否有dataUri字段（完整的data:image格式）
+                if (imageData.dataUri) {
+                  console.log('✅ 使用dataUri:', imageData.dataUri.substring(0, 50) + '...');
+                  return imageData.dataUri;
+                } 
+                // 如果只有base64字段，需要拼接mimeType
+                else if (imageData.base64 && imageData.mimeType) {
+                  const dataUri = `data:${imageData.mimeType};base64,${imageData.base64}`;
+                  console.log('✅ 拼接dataUri:', dataUri.substring(0, 50) + '...');
+                  return dataUri;
+                }
+                // 如果响应格式不符合预期，返回原URL
+                else {
+                  console.warn('⚠️ 工作流3数据格式异常，使用原URL');
+                  return url;
+                }
+              } else {
+                console.error(`❌ 工作流3响应错误: ${response.status}`);
+                return url; // 失败时返回原URL
+              }
+            } catch (error) {
+              console.error('❌ 获取工作流3数据失败:', error);
+              return url; // 错误时返回原URL
+            }
+          }));
           
           // 如果没有找到图片URL，创建一个占位符对象显示状态
           if (processedUrls.length === 0) {

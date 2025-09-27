@@ -119,10 +119,11 @@ const ResultPanel: React.FC = () => {
               alt="生成的图片"
               className="w-full h-96 object-contain rounded-lg"
               onLoad={() => {
-                console.log('✅ 图片加载成功:', currentImage.url);
+                console.log('✅ 图片加载成功 - Base64 DataURI:', currentImage.url.substring(0, 50) + '...');
               }}
               onError={() => {
-                console.error('❌ 图片加载失败:', currentImage.url);
+                console.error('❌ 图片加载失败 - Base64 DataURI:', currentImage.url.substring(0, 50) + '...');
+                console.error('⚠️  请检查工作流3返回的base64数据格式');
               }}
             />
           ) : (

@@ -1,0 +1,126 @@
+{
+  "name": "webhook3 下载谷歌图片",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": "={{ $json.params.fileId }}",
+        "options": {}
+      },
+      "id": "526c3a27-50a9-4835-bc92-c6e5ce1d445c",
+      "name": "从云盘下载图片",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gxAM1rxqlqhDkmnj",
+          "name": "Google Drive gordonauth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "67d75d36-ecf2-4445-9ed4-efd93f70a152",
+      "name": "返回图片数据",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        656,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "path": "get-image/:fileId",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f42dbdee-1582-4860-80fa-c847afd63382",
+      "name": "获取图片请求",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        32,
+        0
+      ],
+      "webhookId": "c0491654-75c1-47f5-873d-5592e972b5f3"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 从输入中获取二进制数据对象\nconst binaryItem = $input.item.binary.data;\n\n// 2. 提取图片Buffer和MIME类型\nconst imageBuffer = binaryItem.data;\nconst mimeType = binaryItem.mimeType;\n\n// 3. 将图片Buffer转换为Base64字符串\nconst base64String = imageBuffer.toString('base64');\n\n// 4. (推荐) 拼接成可直接用于<img>标签的完整Data URI\nconst dataUri = `data:${mimeType};base64,${base64String}`;\n\n// 5. 返回一个包含Base64数据的JSON对象\nreturn [{\n  json: {\n    success: true,\n    message: \"Image converted to Base64.\",\n    mimeType: mimeType,\n    base64: base64String, // 纯Base64字符串\n    dataUri: dataUri     // 完整的、可直接使用的Data URI\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "eb6c922e-d1e3-46c9-aa77-5d3ceafa13d6",
+      "name": "净化数据"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "从云盘下载图片": {
+      "main": [
+        [
+          {
+            "node": "净化数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取图片请求": {
+      "main": [
+        [
+          {
+            "node": "从云盘下载图片",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "净化数据": {
+      "main": [
+        [
+          {
+            "node": "返回图片数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d44d2fbf-430b-4799-ba4a-5a00cc449ac9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b5ee161be84f8ea0e7bf3a5dfaf516bd2797a8ed70724ad312809ed4e2f89cc0"
+  },
+  "id": "kJGlcJIqX9H8WFZQ",
+  "tags": []
+}

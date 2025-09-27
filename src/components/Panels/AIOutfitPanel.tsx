@@ -26,17 +26,6 @@ const AIOutfitPanel: React.FC = () => {
     images.forEach(img => addReferenceImage(img));
   };
 
-  const handleTestWebhook = async () => {
-    try {
-      console.log('🧪 开始测试webhook连接...');
-      const { sendTestWebhook } = await import('../../services/api');
-      await sendTestWebhook();
-      showSuccess('测试完成', '请检查n8n是否收到测试数据');
-    } catch (error) {
-      console.error('测试失败:', error);
-      showError('测试失败', error instanceof Error ? error.message : '连接错误');
-    }
-  };
 
   const handleGenerate = async () => {
     if (!state.personImage) {
@@ -128,14 +117,6 @@ const AIOutfitPanel: React.FC = () => {
 
       {/* 操作按钮 */}
       <div className="space-y-4">
-        {/* 测试按钮 */}
-        <button
-          onClick={handleTestWebhook}
-          className="w-full py-3 border-2 border-blue-500 text-blue-400 rounded-xl hover:bg-blue-500 hover:text-white transition-all font-medium"
-        >
-          🧪 测试Webhook连接
-        </button>
-        
         {/* 主要操作按钮 */}
         <div className="flex gap-4">
           <button
