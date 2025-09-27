@@ -112,7 +112,7 @@ const ResultPanel: React.FC = () => {
     <Card title="生成结果" className="h-full">
       <div className="space-y-4">
         {/* 主图显示 */}
-        <div className="relative bg-gray-800 rounded-lg overflow-hidden">
+        <div className="bg-gray-800 rounded-lg overflow-hidden">
           {currentImage.url ? (
             <img
               src={currentImage.url}
@@ -146,13 +146,14 @@ const ResultPanel: React.FC = () => {
               </div>
             </div>
           )}
-          
-          {/* 操作按钮覆盖层 - 只在有图片URL时显示 */}
-          {currentImage.url && (
-            <div className="absolute inset-0 bg-black bg-opacity-50 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center space-x-4">
+        </div>
+
+        {/* 图片操作按钮 - 移到图片下方 */}
+        {currentImage.url && (
+          <div className="flex justify-center space-x-4 mt-4">
             <button
               onClick={() => handleDownload(currentImage.url, state.currentImageIndex)}
-              className="bg-primary-purple hover:bg-purple-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors"
+              className="bg-primary-purple hover:bg-purple-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors shadow-lg"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -162,16 +163,15 @@ const ResultPanel: React.FC = () => {
             
             <button
               onClick={() => handleShare(currentImage.url)}
-              className="bg-primary-pink hover:bg-pink-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors"
+              className="bg-primary-pink hover:bg-pink-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors shadow-lg"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
               </svg>
               <span>分享</span>
             </button>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* 多图切换 */}
         {state.generatedImages.length > 1 && (

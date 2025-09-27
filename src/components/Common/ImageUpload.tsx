@@ -12,6 +12,7 @@ interface ImageUploadProps {
   maxFiles?: number;
   currentImages?: UploadedImage[];
   onImagesUpload?: (images: UploadedImage[]) => void;
+  onImageRemoveMultiple?: (imageId: string) => void;
 }
 
 const ImageUpload: React.FC<ImageUploadProps> = ({
@@ -25,6 +26,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
   maxFiles = 1,
   currentImages = [],
   onImagesUpload,
+  onImageRemoveMultiple,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -108,9 +110,14 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
 
   const handleRemove = (e: React.MouseEvent, imageId?: string) => {
     e.stopPropagation();
-    if (imageId && multiple && onImagesUpload) {
-      const updatedImages = currentImages.filter(img => img.id !== imageId);
-      onImagesUpload(updatedImages);
+    if (imageId && multiple) {
+      // 优先使用单个删除回调，如果没有则使用批量更新
+      if (onImageRemoveMultiple) {
+        onImageRemoveMultiple(imageId);
+      } else if (onImagesUpload) {
+        const updatedImages = currentImages.filter(img => img.id !== imageId);
+        onImagesUpload(updatedImages);
+      }
     } else if (onImageRemove) {
       onImageRemove();
     }
@@ -125,7 +132,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
         <img
           src={currentImage.preview}
           alt="上传的图片"
-          className="w-full h-48 object-cover rounded-lg"
+          className="w-full h-48 object-contain bg-gray-800 rounded-lg"
         />
         <button
           onClick={(e) => handleRemove(e)}
@@ -133,13 +140,6 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
           title="删除图片"
         >
           ×
-        </button>
-        <button
-          onClick={handleClick}
-          className="absolute inset-0 bg-black bg-opacity-50 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center text-white font-medium"
-          title="点击替换图片"
-        >
-          🔄 替换图片
         </button>
         <input
           ref={fileInputRef}
@@ -162,7 +162,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
               <img
                 src={image.preview}
                 alt="上传的图片"
-                className="w-full h-32 object-cover rounded-lg"
+                className="w-full h-32 object-contain bg-gray-800 rounded-lg"
               />
               <button
                 onClick={(e) => handleRemove(e, image.id)}

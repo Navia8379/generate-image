@@ -11,6 +11,7 @@ const AIOutfitPanel: React.FC = () => {
     state, 
     setPersonImage, 
     addReferenceImage, 
+    removeReferenceImage,
     setPrompt,
     setGenerating,
     addGeneratedImages,
@@ -21,8 +22,7 @@ const AIOutfitPanel: React.FC = () => {
   const [showGallery, setShowGallery] = useState(false);
 
   const handleReferenceImagesUpdate = (images: any[]) => {
-    // 清除现有的参考图片，然后添加新的
-    state.referenceImages.forEach(img => URL.revokeObjectURL(img.preview));
+    // 这个函数仅用于批量添加新图片
     images.forEach(img => addReferenceImage(img));
   };
 
@@ -108,6 +108,7 @@ const AIOutfitPanel: React.FC = () => {
           maxFiles={5}
           currentImages={state.referenceImages}
           onImagesUpload={handleReferenceImagesUpdate}
+          onImageRemoveMultiple={removeReferenceImage}
           placeholder="上传服装或背景参考图片"
         />
         <p className="text-gray-400 text-sm mt-2">
